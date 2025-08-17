@@ -1,3 +1,3 @@
 module github.com/Disquse/RGLExtractor
 
-go 1.18
+go 1.21

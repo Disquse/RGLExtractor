@@ -1,18 +1,19 @@
 # RGL Extractor
 [![Release](https://github.com/Disquse/RGLExtractor/actions/workflows/release.yml/badge.svg)](https://github.com/Disquse/RGLExtractor/actions/workflows/release.yml)
 
-A tool for extracting content from Rockstar Game Launcher's (in short RGL) RAGE Packfiles (mainly just `Launcher.rpf` at this moment).
-RGL uses `RPF7` (like GTAV) but encrypted with a different AES key. The key is obviously not included, but the tool can automatically find it in `Launcher.exe`.
-This tool was created only for educational and data mining purposes.
+A tool for extracting content from Rockstar Games Launcher's (RGL) RAGE Packfiles (currently just `Launcher.rpf`).
+RGL uses RPF7 (like GTA V) but with a different AES encryption key. The key is not included, but the tool can automatically locate it in Launcher.exe.
+
+This tool is intended for educational purposes only.
 
 ## How to use
-- Download the latest available [release](https://github.com/Disquse/RGLExtractor/releases).
+- Download the latest [release](https://github.com/Disquse/RGLExtractor/releases).
 - Unzip `RGLExtractor.exe`
-- Run the tool and pass required arguments. For example:
+- Run the tool with the required arguments. For example:
 `.\RGLExtractor.exe --rgl "C:\Program Files\Rockstar Games\Launcher" --out "C:\Launcher_rpf"`
 
 ## Building
-Download and install [Go](https://go.dev) (1.18+) toolchain.
+Download and install [Go](https://go.dev) (1.21+) toolchain.
 
 ```powershell
 # Clone and build.

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"path"
 	"path/filepath"
@@ -236,7 +235,7 @@ func (fi *fiPackFile) readPackStrings() ([]byte, error) {
 
 func (rgl *rglInst) loadPackFiles() error {
 	// Assume RPF files are only in root directory
-	files, err := ioutil.ReadDir(rgl.Path)
+	files, err := os.ReadDir(rgl.Path)
 	if err != nil {
 		return err
 	}
@@ -244,7 +243,7 @@ func (rgl *rglInst) loadPackFiles() error {
 	for _, file := range files {
 		packName := file.Name()
 
-		if !strings.HasSuffix(packName, ".rpf") {
+		if file.IsDir() || !strings.HasSuffix(packName, ".rpf") {
 			continue
 		}
 
@@ -269,7 +268,7 @@ func (rgl *rglInst) loadPackFile(name string) (*fiPackFile, error) {
 
 	defer file.Close()
 
-	content, err := ioutil.ReadAll(file)
+	content, err := io.ReadAll(file)
 	if err != nil {
 		return nil, err
 	}
@@ -425,14 +424,14 @@ func (fi *fiPackFile) extractPackEntry(packEntry *fiPackEntry, outPath string) e
 	directory, _ := filepath.Split(outPath)
 
 	if _, err := os.Stat(directory); os.IsNotExist(err) {
-		err := os.MkdirAll(directory, 0755)
+		err := os.MkdirAll(directory, 0750)
 
 		if err != nil {
 			return err
 		}
 	}
 
-	file, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0755)
+	file, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
 	if err != nil {
 		return err
 	}

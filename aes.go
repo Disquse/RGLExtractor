@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"path"
 )
@@ -38,7 +37,7 @@ type cacheFile struct {
 }
 
 func (rgl *rglInst) initCrypto() error {
-	executable, err := ioutil.ReadFile(path.Join(rgl.Path, "launcher.exe"))
+	executable, err := os.ReadFile(path.Join(rgl.Path, "launcher.exe"))
 	if err != nil {
 		return errNoExecutable
 	}
@@ -90,7 +89,7 @@ func (rgl *rglInst) loadCache() (*cacheFile, error) {
 		return nil, err
 	}
 
-	content, err := ioutil.ReadFile(cacheFileName)
+	content, err := os.ReadFile(cacheFileName)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +171,7 @@ func (rgl *rglInst) createCache(reader *Reader, hash []byte) (*cacheFile, error)
 }
 
 func (cf *cacheFile) saveCache() error {
-	file, err := os.OpenFile(cacheFileName, os.O_WRONLY|os.O_CREATE, 0666)
+	file, err := os.OpenFile(cacheFileName, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return err
 	}

@@ -62,7 +62,7 @@ func parseParams() *cliParams {
 
 	outPathStat, err := os.Stat(*outPath)
 	if err == os.ErrNotExist {
-		err = os.MkdirAll(*outPath, 0755)
+		err = os.MkdirAll(*outPath, 0750)
 		if err != nil {
 			fmt.Printf("Failed to create output path at: \"%s\"\n", *outPath)
 			fmt.Println("Try a different place or launch extractor with the administrative rights")
@@ -120,21 +120,25 @@ func decryptTitles(params *cliParams) error {
 		directory := filepath.Dir(outPath)
 
 		if _, err := os.Stat(directory); os.IsNotExist(err) {
-			err := os.MkdirAll(directory, 0755)
+			err := os.MkdirAll(directory, 0750)
 
 			if err != nil {
 				return err
 			}
 		}
 
-		file, err := os.OpenFile(outPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0755)
+		file, err := os.OpenFile(outPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
 		if err != nil {
 			return err
 		}
 
 		defer file.Close()
 
-		content := title.decrypt()
+		content, err := title.decrypt()
+		if err != nil {
+			return err
+		}
+
 		if _, err = file.Write([]byte(content)); err != nil {
 			return err
 		}
@@ -143,15 +147,19 @@ func decryptTitles(params *cliParams) error {
 	}
 
 	err := filepath.Walk(params.titlesPath, func(path string, info os.FileInfo, err error) error {
-		if err == nil && filepath.Ext(info.Name()) == ".rgl" {
-			decryptFile(path)
-
+		if err != nil {
+			return err
+		}
+		if filepath.Ext(info.Name()) == ".rgl" {
+			if err = decryptFile(path); err != nil {
+				fmt.Printf("Failed to decrypt %s: %v\n", path, err)
+			}
 		}
 		return nil
 	})
 
 	if err != nil {
-		panic(err)
+		return err
 	}
 
 	fmt.Printf("Done! Decrypted into %s\n", params.outPath)
