@@ -5,15 +5,22 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"errors"
-	"io/ioutil"
+	"io"
 	"os"
 	"path/filepath"
 )
 
 var (
-	errInvalidMagic   = errors.New("title: invalid file magic")
-	errUnknownVersion = errors.New("title: unknown version")
-	errSizeMismatch   = errors.New("title: buffer size mismatch")
+	errInvalidMagic     = errors.New("title: invalid file magic")
+	errUnknownVersion   = errors.New("title: unknown version")
+	errSizeMismatch     = errors.New("title: buffer size mismatch")
+	errBufferTooSmall   = errors.New("title: buffer is too small")
+	errBufferNotAligned = errors.New("title: buffer is not aligned")
+	errBadPadding       = errors.New("title: invalid padding")
+)
+
+const (
+	titleFileMagic = "RGLM"
 )
 
 type rglTitle struct {
@@ -32,7 +39,7 @@ func ReadTitleFromFile(filePath string) (*rglTitle, error) {
 
 	defer file.Close()
 
-	content, err := ioutil.ReadAll(file)
+	content, err := io.ReadAll(file)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +65,7 @@ func ReadTitleFromBuffer(content []byte) (*rglTitle, error) {
 		return nil, err
 	}
 
-	if string(magic) != "RGLM" {
+	if string(magic) != titleFileMagic {
 		return nil, errInvalidMagic
 	}
 
@@ -118,34 +125,53 @@ func getTitleFileName(path string) string {
 	return parts[len(parts)-2]
 }
 
-func (title *rglTitle) decrypt() string {
-	// Key and IV are both empty
+// Remove PKCS7 padding
+func stripPadding(buffer []byte, blockSize int) ([]byte, error) {
+	if len(buffer) == 0 || len(buffer)%blockSize != 0 {
+		return nil, errBadPadding
+	}
+	padLen := int(buffer[len(buffer)-1])
+	if padLen == 0 || padLen > blockSize || padLen > len(buffer) {
+		return nil, errBadPadding
+	}
+
+	// Verify all padding bytes
+	for i := 0; i < padLen; i++ {
+		if buffer[len(buffer)-1-i] != byte(padLen) {
+			return nil, errBadPadding
+		}
+	}
+
+	return buffer[:len(buffer)-padLen], nil
+}
+
+func (title *rglTitle) decrypt() (string, error) {
 	key := make([]byte, 32)
-	iv := make([]byte, 16)
+
+	if len(title.Data) < aes.BlockSize*2 {
+		return "", errBufferTooSmall
+	}
+
+	iv := title.Data[:aes.BlockSize]
+	buffer := title.Data[aes.BlockSize:]
+
+	if len(buffer)%aes.BlockSize != 0 {
+		return "", errBufferNotAligned
+	}
 
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return ""
+		return "", err
 	}
 
-	buffer := make([]byte, title.Length)
+	content := make([]byte, len(buffer))
 	mode := cipher.NewCBCDecrypter(block, iv)
-	mode.CryptBlocks(buffer, title.Data)
-	content := string(buffer)
+	mode.CryptBlocks(content, buffer)
 
-	// FIXME: hacky trimming
-	for i := 0; i < len(content); i += 1 {
-		if content[i] == '{' {
-			content = content[i : len(content)-1]
-			break
-		}
-	}
-	for i := len(content) - 1; i > 0; i -= 1 {
-		if content[i] == '}' {
-			content = content[:i+1]
-			break
-		}
+	content, err = stripPadding(content, aes.BlockSize)
+	if err != nil {
+		return "", err
 	}
 
-	return content
+	return string(content), nil
 }
